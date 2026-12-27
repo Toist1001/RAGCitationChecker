@@ -1,0 +1,22 @@
+FROM node:22-alpine AS ui
+WORKDIR /ui
+COPY frontend/package*.json ./
+RUN npm ci --ignore-scripts --no-fund --no-audit
+
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HOME=/home/checker/.cache/huggingface
+WORKDIR /srv
+ARG INSTALL_ML=false
+COPY requirements*.txt ./
+RUN if [ "$INSTALL_ML" = "true" ]; then pip install --no-cache-dir -r requirements-ml.txt; \
+    else pip install --no-cache-dir -r requirements.txt; fi
+RUN useradd --create-home --uid 10001 checker
+COPY app app
+COPY examples examples
+COPY frontend/index.html frontend/index.html
+COPY frontend/static frontend/static
+COPY --from=ui /ui/node_modules/vue/dist/vue.global.prod.js frontend/node_modules/vue/dist/vue.global.prod.js
+USER checker
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

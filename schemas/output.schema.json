@@ -1,0 +1,380 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Assessment": {
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence_id": {
+          "pattern": "^[a-zA-Z0-9_\\-.:]{1,64}$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 500,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "rules",
+            "nli",
+            "llm"
+          ],
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "confidence",
+        "evidence_id",
+        "reason",
+        "model",
+        "method"
+      ],
+      "title": "Assessment",
+      "type": "object"
+    },
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "citations": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9_\\-.:]{1,64}$",
+            "type": "string"
+          },
+          "title": "Citations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "citations"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9_\\-.:]{1,64}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Title"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        },
+        "vector_score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Vector Score",
+          "type": "number"
+        },
+        "bm25": {
+          "minimum": 0,
+          "title": "Bm25",
+          "type": "number"
+        },
+        "rerank_score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Rerank Score",
+          "type": "number"
+        },
+        "cited": {
+          "title": "Cited",
+          "type": "boolean"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "decided_by": {
+          "enum": [
+            "rules",
+            "nli"
+          ],
+          "title": "Decided By",
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "assessments": {
+          "items": {
+            "$ref": "#/$defs/Assessment"
+          },
+          "title": "Assessments",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "quote",
+        "vector_score",
+        "bm25",
+        "rerank_score",
+        "cited",
+        "verdict",
+        "decided_by",
+        "findings",
+        "assessments"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "scope",
+            "number",
+            "date",
+            "person",
+            "term",
+            "absolute",
+            "negation",
+            "unknown_citation",
+            "wrong_citation",
+            "conflict",
+            "disagreement"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "Result": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "$ref": "#/$defs/Claim"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "best_evidence_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_\\-.:]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Best Evidence Id"
+        },
+        "valid_citations": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9_\\-.:]{1,64}$",
+            "type": "string"
+          },
+          "title": "Valid Citations",
+          "type": "array"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "suggestion": {
+          "title": "Suggestion",
+          "type": "string"
+        },
+        "needs_review": {
+          "title": "Needs Review",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "claim",
+        "verdict",
+        "confidence",
+        "evidence",
+        "best_evidence_id",
+        "valid_citations",
+        "findings",
+        "suggestion",
+        "needs_review"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        },
+        "supported": {
+          "title": "Supported",
+          "type": "integer"
+        },
+        "partially_supported": {
+          "title": "Partially Supported",
+          "type": "integer"
+        },
+        "unsupported": {
+          "title": "Unsupported",
+          "type": "integer"
+        },
+        "contradicted": {
+          "title": "Contradicted",
+          "type": "integer"
+        },
+        "citation_coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Citation Coverage",
+          "type": "number"
+        },
+        "support_rate": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Support Rate",
+          "type": "number"
+        },
+        "review_count": {
+          "title": "Review Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "supported",
+        "partially_supported",
+        "unsupported",
+        "contradicted",
+        "citation_coverage",
+        "support_rate",
+        "review_count"
+      ],
+      "title": "Summary",
+      "type": "object"
+    },
+    "Verdict": {
+      "enum": [
+        "supported",
+        "partially_supported",
+        "unsupported",
+        "contradicted"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "report_id": {
+      "title": "Report Id",
+      "type": "string"
+    },
+    "question": {
+      "title": "Question",
+      "type": "string"
+    },
+    "models": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Models",
+      "type": "object"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "summary": {
+      "$ref": "#/$defs/Summary"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/Result"
+      },
+      "title": "Results",
+      "type": "array"
+    }
+  },
+  "required": [
+    "report_id",
+    "question",
+    "models",
+    "warnings",
+    "summary",
+    "results"
+  ],
+  "title": "Report",
+  "type": "object"
+}

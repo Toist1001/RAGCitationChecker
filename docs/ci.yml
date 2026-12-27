@@ -1,0 +1,27 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt
+      - run: ruff check app tests scripts
+      - run: ruff format --check app tests scripts
+      - run: python -m pytest -q
+      - run: python -m scripts.evaluate
+      - run: node --check frontend/static/app.js
+      - run: docker compose config --quiet
+      - run: docker compose up -d --build --wait --wait-timeout 120
+      - name: Check container
+        run: |
+          curl -fsS http://127.0.0.1:8000/vue.js -o /dev/null
+          curl -fsS -H 'Content-Type: application/json' --data-binary @examples/mixed.json http://127.0.0.1:8000/api/check | python -c 'import sys,json; assert json.load(sys.stdin)["summary"]["total"] == 5'
+      - if: always()
+        run: docker compose down

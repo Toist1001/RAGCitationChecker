@@ -1,0 +1,19 @@
+services:
+  checker:
+    build:
+      context: .
+      args:
+        INSTALL_ML: ${INSTALL_ML:-false}
+    ports:
+      - "127.0.0.1:${PORT:-8000}:8000"
+    environment:
+      JUDGE_MODE: ${JUDGE_MODE:-auto}
+      TOP_K: ${TOP_K:-3}
+      NLI_MODEL: ${NLI_MODEL:-MoritzLaurer/mDeBERTa-v3-base-mnli-xnli}
+      NLI_THRESHOLD: ${NLI_THRESHOLD:-0.8}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      RERANKER_MODEL: ${RERANKER_MODEL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-25}

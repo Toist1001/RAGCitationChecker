@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RAG Citation Checker · 引用质检</title>
+  <link rel="icon" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/vue.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+  <header><div class="shell bar">
+    <img src="/static/favicon.svg" width="35" height="35" alt="">
+    <strong>RAG Citation Checker</strong>
+    <span class="spacer"></span>
+    <span class="mode"><i></i>{{ mode }}</span>
+    <a href="/docs" target="_blank" rel="noopener"><icon name="book"></icon>API 文档<icon name="external" :size="14"></icon></a>
+  </div></header>
+  <main class="shell">
+    <section class="panel input">
+      <div class="panel-title">
+        <icon name="code" :size="21"></icon><h1>输入数据</h1>
+        <label class="select example"><icon name="file"></icon>{{ sampleName }}<icon name="down"></icon>
+          <select aria-label="加载示例" @change="loadSample($event.target.value);$event.target.value=''">
+            <option disabled selected value="">加载示例</option>
+            <option v-for="(s,i) in samples" :value="i">{{ s.name }}</option>
+          </select>
+        </label>
+      </div>
+      <div class="editor">
+        <div class="toolbar"><span class="language">JSON</span>
+          <button @click="format"><icon name="align"></icon>格式化</button>
+          <button @click="clearInput" title="清空输入"><icon name="trash"></icon>清空</button>
+        </div>
+        <div class="codebox">
+          <pre ref="highlight" aria-hidden="true"><span v-for="(line,i) in lines" class="line"><span class="ln">{{ i+1 }}</span><span><span v-for="token in line" :class="token.style">{{ token.text }}</span></span></span></pre>
+          <textarea aria-label="JSON 输入" ref="editor" spellcheck="false" autocapitalize="off" placeholder="在这里粘贴包含 question、answer 和 contexts 的 JSON" v-model="raw" @input="changed" @scroll="sync" @keydown.ctrl.enter.prevent="run" @keydown.meta.enter.prevent="run"></textarea>
+        </div>
+        <div class="editor-info"><span :class="syntaxOk?'ok':'muted'"><icon :name="syntaxOk?'check':'info'" :size="15"></icon>{{ syntaxOk?'JSON 格式正确':raw?'请检查 JSON 格式':'等待输入' }}</span><span>{{ raw.length }} 字符</span></div>
+      </div>
+      <p role="alert" v-if="error" class="error">{{ error }}</p>
+      <p v-if="external" class="warn">运行时将把问题、断言和候选引文发送到后端配置的 LLM 服务。</p>
+      <button class="primary" @click="run" :disabled="busy || !raw.trim()">
+        <icon :name="busy?'clock':'play'"></icon>{{ busy?'正在检查…':'开始质检' }}<kbd>Ctrl ↵</kbd>
+      </button>
+    </section>
+    <section class="panel output">
+      <div class="panel-title"><icon name="report" :size="21"></icon><h1>质检报告</h1>
+        <button class="outline" :disabled="!report" @click="download"><icon name="download"></icon>导出 JSON</button>
+      </div>
+      <template v-if="report">
+        <p v-if="dirty" class="warn">输入已修改，当前显示上次质检的报告。</p>
+        <p v-for="w in report.warnings" class="warn">{{ w }}</p>
+        <div class="metrics">
+          <div v-for="m in metrics" :class="m.tone">
+            <span><icon :name="m.icon" :size="17"></icon>{{ m.name }}</span>
+            <b>{{ m.value }}</b>
+          </div>
+        </div>
+        <div class="tabs">
+          <button :class="{active:!jsonView}" @click="jsonView=false">断言明细 <small>{{ report.summary.total }}</small></button>
+          <button :class="{active:jsonView}" @click="jsonView=true">原始 JSON</button>
+          <label v-if="!jsonView" class="select"><icon name="filter"></icon>{{ labels[filter] || '全部状态' }}<icon name="down" :size="15"></icon>
+            <select v-model="filter" aria-label="状态筛选">
+              <option value="">全部状态</option>
+              <option v-for="(label,key) in labels" :value="key">{{ label }}</option>
+            </select>
+          </label>
+          <button v-else class="copy" @click="copy"><icon name="copy"></icon>{{ copyText }}</button>
+        </div>
+        <pre v-if="jsonView" class="json">{{ JSON.stringify(report,null,2) }}</pre>
+        <div class="claims" v-else>
+          <article v-for="r in filtered" :key="r.claim.id" :class="{expanded:opened===r.claim.id}">
+            <button class="heading" @click="opened = opened===r.claim.id ? '' : r.claim.id" :aria-expanded="opened===r.claim.id">
+              <span class="num">{{ r.claim.id.slice(1).padStart(2,'0') }}</span>
+              <span class="claim-text">{{ r.claim.text }}<span v-if="wrong(r)" class="miscite" title="原引用未完整支持此断言">错引</span></span>
+              <span class="badge" :class="r.verdict"><icon :name="symbols[r.verdict]" :size="14"></icon>{{ labels[r.verdict] }}</span>
+              <icon class="arrow" name="down"></icon>
+            </button>
+            <div v-if="opened===r.claim.id" class="detail">
+              <div class="source-line"><icon name="link" :size="15"></icon>{{ r.best_evidence_id?'原文证据':'最近候选' }} <code>{{ best(r).id }}</code>
+                <span class="spacer"></span>置信度 <b>{{ percent(r.confidence) }}</b>
+              </div>
+              <blockquote>{{ best(r).quote }}</blockquote>
+              <p v-for="f in r.findings" class="finding">{{ f.message }}</p>
+              <div class="suggestion"><icon name="bulb" :size="16"></icon>{{ r.suggestion }}</div>
+              <button class="review" @click="review(r)">{{ reviews[r.claim.id]?'查看复核记录':'证据与人工复核' }}<icon name="right" :size="15"></icon></button>
+            </div>
+          </article>
+          <p v-if="!filtered.length" class="empty">没有符合条件的断言</p>
+        </div>
+      </template>
+      <div class="empty" v-else><icon name="report" :size="36"></icon>{{ busy?'正在逐条核对证据…':'运行质检后，在此查看报告' }}</div>
+    </section>
+  </main>
+  <footer class="shell"><icon name="info" :size="15"></icon>结果仅供研究参考，请结合原文进行人工复核。</footer>
+  <dialog ref="dialog" aria-label="人工复核">
+    <template v-if="selected">
+      <div class="panel-title"><h1>证据与人工复核</h1><button @click="$refs.dialog.close()" aria-label="关闭"><icon name="x"></icon></button></div>
+      <h3>{{ selected.claim.text }}</h3>
+      <p>原始引用　{{ selected.claim.citations.join('、') || '未标注' }}</p>
+      <div v-for="e in selected.evidence" class="evidence">
+        <b>{{ e.id }} {{ e.title }}</b> · {{ labels[e.verdict] }} · {{ e.decided_by==='rules'?'规则判定':'NLI 判定' }}
+        <blockquote>{{ e.quote }}</blockquote>
+        <p v-for="a in e.assessments">{{ a.model }} · {{ labels[a.verdict] }} · {{ percent(a.confidence) }}　{{ a.reason }}</p>
+        <p v-for="f in e.findings" class="finding">{{ f.message }}</p>
+      </div>
+      <label>人工意见
+        <select v-model="draft.verdict"><option v-for="(label,key) in labels" :value="key">{{ label }}</option></select>
+      </label>
+      <textarea v-model="draft.note" placeholder="记录复核理由（可选）" aria-label="复核理由"></textarea>
+      <p>复核意见仅保留在本页，重新质检后清空。可单独下载复核记录。</p>
+      <div class="actions"><button class="outline" @click="exportReviews" :disabled="!Object.keys(reviews).length">下载复核记录</button><button class="primary" @click="saveReview">保存意见</button></div>
+    </template>
+  </dialog>
+</div>
+<noscript>请启用 JavaScript 以使用质检页面。</noscript>
+</body>
+</html>

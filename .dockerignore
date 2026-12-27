@@ -1,0 +1,15 @@
+*
+!app/
+!app/**
+!examples/
+!examples/*.json
+!frontend/
+!frontend/package*.json
+!frontend/index.html
+!frontend/static/
+!frontend/static/**
+!requirements*.txt
+**/__pycache__/
+**/.env*
+**/*.pyc
+**/node_modules/

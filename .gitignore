@@ -1,0 +1,23 @@
+# 本地配置和密钥
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+.npm/
+.cache/
+*.log
+.DS_Store
+.idea/
+.vscode/
+dist/
+build/
+reports/
