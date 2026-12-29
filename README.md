@@ -6,6 +6,11 @@
 
 ![综合样例的引用质检页面](docs/workbench.png)
 
+## 作品集与产品手册
+
+- [邓龙泽 · AI 全栈开发作品集（PDF）](docs/portfolio/ai-full-stack-portfolio.pdf)
+- [跨境智库 · 产品宣传册高清版（PDF）](docs/portfolio/cross-border-knowledge-base-brochure.pdf)
+
 ## 快速启动
 
 ### Docker Compose
